@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4지선다 상식 퀴즈</title>
+  <style>
+    /* KB국민은행 design.md의 데스크톱 웹(web-) 값을 참고: 직각 상자, 1px 선, 회갈색 중립색, 면 대비.
+       로고와 전용서체는 쓰지 않는다. */
+    :root {
+      --yellow-band: oklch(0.874 0.163 91);   /* web-wrap-menu */
+      --yellow-on: oklch(0.825 0.163 83);     /* web-wrap-menu-on */
+      --yellow-btn: oklch(0.889 0.183 96);    /* web-btn-com-c1 */
+      --yellow-btn-line: oklch(0.825 0.171 80);
+      --white: oklch(1 0 0);                  /* web-white */
+      --page: oklch(0.961 0 0);               /* web-main-product */
+      --area: oklch(0.973 0 0);               /* web-area2 */
+      --brown-text: oklch(0.303 0.028 55);    /* web-wrap-menu-text */
+      --brown-body: oklch(0.402 0.016 71);    /* web-brown-4e */
+      --brown-fill: oklch(0.518 0.034 67);    /* web-snb */
+      --title: oklch(0.252 0 0);              /* web-gray-222 */
+      --line: oklch(0.898 0 0);               /* web-card-line */
+      --btn-line: oklch(0.754 0 0);
+      --btn-line-bottom: oklch(0.608 0.012 63);
+      /* 정답/오답 색은 design.md에 없어 PRD(초록/빨강)에 따라 정했다. */
+      --ok: oklch(0.52 0.13 150);
+      --ok-bg: oklch(0.95 0.045 150);
+      --no: oklch(0.54 0.19 27);
+      --no-bg: oklch(0.95 0.025 27);
+    }
+
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--brown-body);
+      font: 14px/1.5 "맑은 고딕", "Malgun Gothic", "돋움", Dotum, AppleGothic, Helvetica, sans-serif;
+    }
+    main { max-width: 980px; margin: 0 auto; padding: 24px 20px 40px; }
+    h1 {
+      margin: 0;
+      padding: 0 30px;
+      background: var(--yellow-band);
+      color: var(--brown-text);
+      font-size: 17px;
+      line-height: 50px;
+    }
+    h2 { margin: 0 0 20px; color: var(--title); font-size: 24px; line-height: 1.5; overflow-wrap: anywhere; }
+    .screen { background: var(--white); border: 1px solid var(--line); border-top: 0; padding: 30px; }
+
+    button, input { font: inherit; border-radius: 0; }
+    button, input[type="text"] {
+      min-height: 40px;
+      border: 1px solid var(--btn-line);
+      background: var(--white);
+      color: var(--brown-body);
+    }
+    button { min-width: 100px; padding: 0 20px; border-bottom-color: var(--btn-line-bottom); font-weight: 700; cursor: pointer; }
+    button:hover:enabled { background: var(--area); }
+    button:disabled { cursor: default; opacity: 0.65; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--brown-fill); outline-offset: 2px; }
+    input[type="text"] { padding: 0 10px; color: var(--title); }
+    input[type="text"]:disabled { background: var(--area); }
+
+    #next-question, #save-record { background: var(--yellow-btn); border-color: var(--yellow-btn-line); color: var(--title); }
+    #next-question:hover, #save-record:hover:enabled { background: var(--yellow-on); }
+    #next-question { margin-right: 8px; }
+
+    /* 시작 화면 */
+    #category-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 30px; }
+    #category-buttons button { min-height: 90px; padding: 10px; color: var(--title); font-size: 18px; }
+    #category-buttons button:hover { background: var(--yellow-band); border-color: var(--yellow-on); }
+
+    /* 퀴즈 화면: 보기 카드 */
+    #quiz-info { margin: -30px -30px 24px; padding: 10px 30px; background: var(--area); border-bottom: 1px solid var(--line); font-weight: 700; }
+    #quiz-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 12px; }
+    #quiz-choices button {
+      min-height: 80px;
+      padding: 16px 20px;
+      color: var(--title);
+      font-size: 16px;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    #quiz-choices button:hover:enabled { background: var(--area); border-color: var(--brown-fill); box-shadow: 4px 4px 12px oklch(0 0 0 / 15%); }
+    #quiz-choices button:disabled { opacity: 1; }
+    #quiz-choices button.correct { background: var(--ok-bg); border: 2px solid var(--ok); color: var(--title); }
+    #quiz-choices button.wrong { background: var(--no-bg); border: 2px solid var(--no); color: var(--title); }
+    #quiz-feedback { min-height: 24px; margin: 20px 0; font-size: 16px; font-weight: 700; color: var(--title); }
+
+    /* 결과 화면 */
+    #result-score { margin: 0 0 24px; color: var(--title); font-size: 32px; font-weight: 700; }
+    #save-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 20px; background: var(--area); border: 1px solid var(--line); }
+    #save-form label { font-weight: 700; }
+    #save-message { min-height: 21px; }
+
+    /* 순위표 화면 */
+    #ranking-tabs { display: flex; flex-wrap: wrap; margin-bottom: 16px; }
+    #ranking-tabs button { flex: 1; border: 0; background: var(--brown-fill); color: var(--white); }
+    #ranking-tabs button:hover:enabled { background: var(--brown-text); }
+    #ranking-tabs button[aria-pressed="true"] { background: var(--yellow-band); color: var(--brown-text); opacity: 1; }
+    #ranking-list { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: rank; border-top: 1px solid var(--line); }
+    #ranking-list li { counter-increment: rank; padding: 12px; border-bottom: 1px solid var(--line); color: var(--title); font-size: 16px; overflow-wrap: anywhere; }
+    #ranking-list li::before { content: counter(rank) "위"; display: inline-block; min-width: 48px; font-weight: 700; color: var(--brown-fill); }
+    #ranking-empty { margin: 0 0 24px; padding: 20px; background: var(--area); text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>상식 퀴즈</h1>
+
+    <!-- 시작 화면 -->
+    <section id="screen-start" class="screen">
+      <h2>카테고리를 고르세요</h2>
+      <div id="category-buttons">
+        <button type="button" data-category="한국사">한국사</button>
+        <button type="button" data-category="과학">과학</button>
+        <button type="button" data-category="지리">지리</button>
+        <button type="button" data-category="일반상식">일반상식</button>
+        <button type="button" data-category="전체">전체</button>
+      </div>
+      <button type="button" id="open-ranking">순위표 보기</button>
+    </section>
+
+    <!-- 퀴즈 화면 -->
+    <section id="screen-quiz" class="screen" hidden>
+      <p id="quiz-info"></p>
+      <h2 id="quiz-question"></h2>
+      <div id="quiz-choices"></div>
+      <p id="quiz-feedback" aria-live="polite"></p>
+      <button type="button" id="next-question" hidden>다음</button>
+      <button type="button" data-go="start">처음으로</button>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="screen-result" class="screen" hidden>
+      <h2>결과</h2>
+      <p id="result-score"></p>
+      <form id="save-form">
+        <label for="player-name">이름</label>
+        <input type="text" id="player-name" maxlength="10" autocomplete="off">
+        <button type="submit" id="save-record">기록 저장</button>
+      </form>
+      <p id="save-message" aria-live="polite"></p>
+      <button type="button" data-go="start">처음으로</button>
+    </section>
+
+    <!-- 순위표 화면 -->
+    <section id="screen-ranking" class="screen" hidden>
+      <h2 id="ranking-title">순위표</h2>
+      <div id="ranking-tabs"></div>
+      <ol id="ranking-list"></ol>
+      <p id="ranking-empty" hidden>아직 기록이 없습니다</p>
+      <button type="button" data-go="start">처음으로</button>
+    </section>
+  </main>
+
+  <script>
+    // ===== 문제 데이터 =====
+    // answer는 choices에서 정답의 위치(0~3).
+    const QUESTIONS = [
+      // 한국사
+      { category: "한국사", difficulty: "하", question: "훈민정음을 만든 조선의 왕은?",
+        choices: ["태조", "세종", "영조", "정조"], answer: 1 },
+      { category: "한국사", difficulty: "중", question: "고려를 세운 사람은?",
+        choices: ["왕건", "궁예", "견훤", "이성계"], answer: 0 },
+      { category: "한국사", difficulty: "하", question: "우리 역사에서 최초의 국가로 알려진 나라는?",
+        choices: ["부여", "고구려", "고조선", "백제"], answer: 2 },
+      { category: "한국사", difficulty: "하", question: "임진왜란 때 거북선을 이끌고 왜군을 물리친 장군은?",
+        choices: ["강감찬", "을지문덕", "권율", "이순신"], answer: 3 },
+      { category: "한국사", difficulty: "하", question: "삼국 통일을 이룬 나라는?",
+        choices: ["신라", "고구려", "백제", "가야"], answer: 0 },
+      { category: "한국사", difficulty: "중", question: "3·1 운동이 일어난 해는?",
+        choices: ["1910년", "1919년", "1926년", "1932년"], answer: 1 },
+      { category: "한국사", difficulty: "하", question: "우리나라가 일제로부터 광복을 맞은 해는?",
+        choices: ["1919년", "1938년", "1945년", "1950년"], answer: 2 },
+      { category: "한국사", difficulty: "중", question: "고려가 몽골의 침입을 부처의 힘으로 물리치고자 만든 것은?",
+        choices: ["직지심체요절", "삼국사기", "동의보감", "팔만대장경"], answer: 3 },
+      { category: "한국사", difficulty: "중", question: "영토를 크게 넓혔고, 아들 장수왕이 그를 기리는 비석을 세운 고구려의 왕은?",
+        choices: ["광개토대왕", "소수림왕", "근초고왕", "진흥왕"], answer: 0 },
+      { category: "한국사", difficulty: "상", question: "「대동여지도」를 만든 조선 후기의 지리학자는?",
+        choices: ["정약용", "김정호", "박지원", "홍대용"], answer: 1 },
+
+      // 과학
+      { category: "과학", difficulty: "하", question: "물의 화학식은?",
+        choices: ["CO2", "O2", "H2O", "NaCl"], answer: 2 },
+      { category: "과학", difficulty: "하", question: "태양계에서 가장 큰 행성은?",
+        choices: ["토성", "지구", "해왕성", "목성"], answer: 3 },
+      { category: "과학", difficulty: "하", question: "식물이 광합성을 할 때 흡수하는 기체는?",
+        choices: ["이산화탄소", "산소", "질소", "수소"], answer: 0 },
+      { category: "과학", difficulty: "중", question: "빛의 3원색이 아닌 것은?",
+        choices: ["빨강", "노랑", "초록", "파랑"], answer: 1 },
+      { category: "과학", difficulty: "중", question: "혈액에서 산소를 운반하는 것은?",
+        choices: ["백혈구", "혈소판", "적혈구", "혈장 단백질"], answer: 2 },
+      { category: "과학", difficulty: "중", question: "원소 기호 Fe가 나타내는 원소는?",
+        choices: ["금", "은", "구리", "철"], answer: 3 },
+      { category: "과학", difficulty: "하", question: "1기압에서 순수한 물이 끓는 온도는?",
+        choices: ["100℃", "90℃", "80℃", "120℃"], answer: 0 },
+      { category: "과학", difficulty: "중", question: "지구 대기에서 가장 많은 비율을 차지하는 기체는?",
+        choices: ["산소", "질소", "아르곤", "이산화탄소"], answer: 1 },
+      { category: "과학", difficulty: "하", question: "만유인력의 법칙을 발표한 과학자는?",
+        choices: ["갈릴레이", "아인슈타인", "뉴턴", "다윈"], answer: 2 },
+      { category: "과학", difficulty: "상", question: "원자를 이루는 입자 가운데 음(-)전하를 띠는 것은?",
+        choices: ["양성자", "중성자", "원자핵", "전자"], answer: 3 },
+
+      // 지리
+      { category: "지리", difficulty: "하", question: "대한민국에서 가장 높은 산은?",
+        choices: ["지리산", "한라산", "설악산", "태백산"], answer: 1 },
+      { category: "지리", difficulty: "중", question: "호주의 수도는?",
+        choices: ["시드니", "멜버른", "캔버라", "퍼스"], answer: 2 },
+      { category: "지리", difficulty: "하", question: "세계에서 가장 넓은 바다(대양)는?",
+        choices: ["태평양", "대서양", "인도양", "북극해"], answer: 0 },
+      { category: "지리", difficulty: "하", question: "에베레스트산이 속한 산맥은?",
+        choices: ["알프스산맥", "안데스산맥", "로키산맥", "히말라야산맥"], answer: 3 },
+      { category: "지리", difficulty: "하", question: "일본의 수도는?",
+        choices: ["오사카", "도쿄", "교토", "삿포로"], answer: 1 },
+      { category: "지리", difficulty: "하", question: "세계에서 국토 면적이 가장 넓은 나라는?",
+        choices: ["캐나다", "중국", "미국", "러시아"], answer: 3 },
+      { category: "지리", difficulty: "하", question: "국토의 모양이 장화를 닮은 나라는?",
+        choices: ["이탈리아", "그리스", "스페인", "포르투갈"], answer: 0 },
+      { category: "지리", difficulty: "중", question: "아프리카 북부에 넓게 펼쳐진 사막은?",
+        choices: ["고비 사막", "사하라 사막", "칼라하리 사막", "아타카마 사막"], answer: 1 },
+      { category: "지리", difficulty: "중", question: "캐나다의 수도는?",
+        choices: ["토론토", "밴쿠버", "오타와", "몬트리올"], answer: 2 },
+      { category: "지리", difficulty: "중", question: "이집트를 지나 지중해로 흘러드는 강은?",
+        choices: ["나일강", "아마존강", "콩고강", "갠지스강"], answer: 0 },
+
+      // 일반상식
+      { category: "일반상식", difficulty: "하", question: "1년 중 날수가 가장 적은 달은?",
+        choices: ["2월", "4월", "6월", "11월"], answer: 0 },
+      { category: "일반상식", difficulty: "중", question: "올림픽 오륜기의 고리 색이 아닌 것은?",
+        choices: ["파랑", "노랑", "초록", "보라"], answer: 3 },
+      { category: "일반상식", difficulty: "하", question: "무지개에서 가장 바깥쪽에 보이는 색은? (1차 무지개)",
+        choices: ["보라", "빨강", "초록", "노랑"], answer: 1 },
+      { category: "일반상식", difficulty: "하", question: "축구 경기에서 한 팀이 경기를 시작할 때의 선수 수는?",
+        choices: ["9명", "10명", "11명", "12명"], answer: 2 },
+      { category: "일반상식", difficulty: "하", question: "1시간은 몇 초일까?",
+        choices: ["360초", "600초", "1800초", "3600초"], answer: 3 },
+      { category: "일반상식", difficulty: "하", question: "「로미오와 줄리엣」을 쓴 작가는?",
+        choices: ["괴테", "셰익스피어", "톨스토이", "빅토르 위고"], answer: 1 },
+      { category: "일반상식", difficulty: "하", question: "「모나리자」를 그린 화가는?",
+        choices: ["미켈란젤로", "라파엘로", "레오나르도 다빈치", "반 고흐"], answer: 2 },
+      { category: "일반상식", difficulty: "중", question: "로마 숫자 L이 나타내는 수는?",
+        choices: ["50", "10", "100", "500"], answer: 0 },
+      { category: "일반상식", difficulty: "상", question: "표준 피아노의 건반 수는?",
+        choices: ["76개", "82개", "88개", "96개"], answer: 2 },
+      { category: "일반상식", difficulty: "하", question: "윤년의 1년은 며칠일까?",
+        choices: ["364일", "365일", "367일", "366일"], answer: 3 }
+    ];
+
+    const CATEGORIES = ["한국사", "과학", "지리", "일반상식", "전체"];
+    const STORAGE_KEY = "quizRanking";
+    const RANK_LIMIT = 5;
+
+    // ===== 게임 상태 =====
+    let game = null;               // { category, questions, index, score, answered, saved }
+    let rankingCategory = CATEGORIES[0];
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    // ===== 화면 전환 =====
+    const SCREENS = ["start", "quiz", "result", "ranking"];
+
+    // name에 해당하는 화면 하나만 보여 준다.
+    function showScreen(name) {
+      if (!SCREENS.includes(name)) return;
+      SCREENS.forEach(function (screen) {
+        byId("screen-" + screen).hidden = screen !== name;
+      });
+    }
+
+    // ===== 퀴즈 =====
+    function shuffle(list) {
+      const result = list.slice();
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    function startGame(category) {
+      const pool = category === "전체"
+        ? QUESTIONS
+        : QUESTIONS.filter(function (q) { return q.category === category; });
+      game = { category: category, questions: shuffle(pool), index: 0, score: 0, answered: false, saved: false };
+      showQuestion();
+      showScreen("quiz");
+    }
+
+    function updateInfo() {
+      const q = game.questions[game.index];
+      byId("quiz-info").textContent =
+        game.category + " · " + (game.index + 1) + " / " + game.questions.length +
+        " · 난이도 " + q.difficulty + " · 점수 " + game.score;
+    }
+
+    function showQuestion() {
+      const q = game.questions[game.index];
+      game.answered = false;
+      updateInfo();
+      byId("quiz-question").textContent = q.question;
+      byId("quiz-feedback").textContent = "";
+      byId("next-question").hidden = true;
+
+      const box = byId("quiz-choices");
+      box.textContent = "";
+      q.choices.forEach(function (choice, i) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice";
+        button.textContent = choice;
+        button.addEventListener("click", function (event) {
+          // 카테고리 버튼을 더블클릭했을 때 두 번째 클릭이 답으로 처리되지 않게 한다.
+          if (event.detail > 1) return;
+          answerQuestion(i);
+        });
+        box.appendChild(button);
+      });
+    }
+
+    function answerQuestion(picked) {
+      if (game.answered) return;
+      game.answered = true;
+
+      const q = game.questions[game.index];
+      const correct = picked === q.answer;
+      if (correct) game.score++;
+
+      const buttons = byId("quiz-choices").querySelectorAll("button");
+      buttons.forEach(function (button) { button.disabled = true; });
+      buttons[q.answer].classList.add("correct");
+      buttons[q.answer].textContent += " ✓";
+      if (!correct) {
+        buttons[picked].classList.add("wrong");
+        buttons[picked].textContent += " ✗";
+      }
+
+      byId("quiz-feedback").textContent = correct
+        ? "정답입니다!"
+        : "오답입니다. 정답은 \"" + q.choices[q.answer] + "\"입니다.";
+      updateInfo();
+
+      const next = byId("next-question");
+      next.textContent = game.index === game.questions.length - 1 ? "결과 보기" : "다음";
+      next.hidden = false;
+    }
+
+    function nextQuestion(event) {
+      // 더블클릭의 두 번째 클릭이 다음 동작으로 이어지지 않게 한다.
+      if (event.detail > 1 || !game.answered) return;
+      if (game.index === game.questions.length - 1) {
+        showResult();
+        return;
+      }
+      game.index++;
+      showQuestion();
+    }
+
+    // ===== 결과 =====
+    function showResult() {
+      byId("result-score").textContent =
+        game.category + " 점수: " + game.score + " / " + game.questions.length;
+      byId("player-name").value = "";
+      byId("player-name").disabled = false;
+      byId("save-record").disabled = false;
+      byId("save-message").textContent = "";
+      showScreen("result");
+    }
+
+    // ===== 순위 기록 =====
+    // 저장값이 없거나 깨졌으면 빈 배열로 처리한다.
+    function loadRecords() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!Array.isArray(data)) return [];
+        return data.filter(function (r) {
+          return r && typeof r.name === "string" && Number.isFinite(r.score) &&
+            CATEGORIES.includes(r.category);
+        });
+      } catch (error) {
+        return [];
+      }
+    }
+
+    // 점수 높은 순. 정렬이 안정적이라 동점은 먼저 저장한 기록이 위에 남는다.
+    function topRecords(records, category) {
+      return records
+        .filter(function (r) { return r.category === category; })
+        .sort(function (a, b) { return b.score - a.score; })
+        .slice(0, RANK_LIMIT);
+    }
+
+    // 카테고리마다 상위 5개만 보관한다. 저장에 실패하면 false.
+    function addRecord(record) {
+      const records = loadRecords();
+      records.push(record);
+      const kept = CATEGORIES.flatMap(function (category) {
+        return topRecords(records, category);
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+      } catch (error) {
+        return false;
+      }
+      return true;
+    }
+
+    function saveRecord(event) {
+      event.preventDefault();
+      if (!game || game.saved) return;
+
+      const name = byId("player-name").value.trim();
+      if (!name) {
+        byId("save-message").textContent = "이름을 입력해 주세요.";
+        return;
+      }
+
+      const record = {
+        name: name,
+        score: game.score,
+        total: game.questions.length,
+        category: game.category,
+        date: new Date().toISOString()
+      };
+      if (!addRecord(record)) {
+        byId("save-message").textContent = "이 브라우저에서는 기록을 저장할 수 없습니다.";
+        return;
+      }
+
+      game.saved = true;
+      byId("player-name").disabled = true;
+      byId("save-record").disabled = true;
+      byId("save-message").textContent = "저장했습니다.";
+      showRanking(game.category);
+    }
+
+    // ===== 순위표 =====
+    function showRanking(category) {
+      rankingCategory = category;
+      byId("ranking-title").textContent = "순위표 - " + category;
+
+      byId("ranking-tabs").querySelectorAll("button").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.textContent === category));
+        button.disabled = button.textContent === category;
+      });
+
+      const list = byId("ranking-list");
+      list.textContent = "";
+      const records = topRecords(loadRecords(), category);
+      records.forEach(function (r) {
+        const item = document.createElement("li");
+        item.textContent = r.name + " - " + r.score + "점";
+        list.appendChild(item);
+      });
+      byId("ranking-empty").hidden = records.length > 0;
+      showScreen("ranking");
+    }
+
+    // ===== 이벤트 연결 =====
+    document.querySelectorAll("[data-go]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        showScreen(button.dataset.go);
+      });
+    });
+
+    document.querySelectorAll("[data-category]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        startGame(button.dataset.category);
+      });
+    });
+
+    CATEGORIES.forEach(function (category) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = category;
+      button.addEventListener("click", function () { showRanking(category); });
+      byId("ranking-tabs").appendChild(button);
+    });
+
+    byId("next-question").addEventListener("click", nextQuestion);
+    byId("save-form").addEventListener("submit", saveRecord);
+    byId("open-ranking").addEventListener("click", function () { showRanking(rankingCategory); });  </script>
+</body>
+</html>
